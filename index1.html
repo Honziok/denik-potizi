@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deník potíží</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      max-width: 640px;
+      margin-inline: auto;
+    }
+    h1 { font-size: 1.5rem; margin: 0 0 4px; }
+    p.sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      font-size: 1rem;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .checks label {
+      display: flex; align-items: center; gap: 6px;
+      margin: 0; padding: 6px 10px;
+      background: #0b1220; border: 1px solid var(--border); border-radius: 999px;
+      color: var(--text); font-size: 0.85rem; cursor: pointer;
+    }
+    .checks input { width: auto; margin: 0; }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+    .btn-primary { background: var(--accent); color: #0b1220; }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 6px 10px; width: auto; margin-top: 8px; font-size: 0.8rem; }
+    .entry {
+      border-top: 1px solid var(--border);
+      padding: 12px 0;
+    }
+    .entry:first-child { border-top: none; padding-top: 0; }
+    .entry-top { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); }
+    .badge { color: var(--accent); font-weight: 600; }
+    .empty { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <h1>Deník potíží</h1>
+  <p class="sub">Zápisky se ukládají jen do tvého zařízení.</p>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="date">Datum</label>
+        <input id="date" type="date" />
+      </div>
+      <div>
+        <label for="time">Čas</label>
+        <input id="time" type="time" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="place">Kde jsi byl</label>
+        <select id="place">
+          <option value="Škola">Škola</option>
+          <option value="Doma">Doma</option>
+          <option value="Venku / jinde">Venku / jinde</option>
+        </select>
+      </div>
+      <div>
+        <label for="level">Síla potíží (1–10)</label>
+        <input id="level" type="number" min="1" max="10" value="5" />
+      </div>
+    </div>
+
+    <label>Co se dělo</label>
+    <div class="checks">
+      <label><input type="checkbox" value="Pocit na zvracení" /> Na zvracení</label>
+      <label><input type="checkbox" value="Bolest břicha" /> Bolest břicha</label>
+      <label><input type="checkbox" value="Únava" /> Únava</label>
+      <label><input type="checkbox" value="Motání hlavy" /> Motání hlavy</label>
+      <label><input type="checkbox" value="Stres / nervozita" /> Stres</label>
+    </div>
+
+    <label for="food">Jídlo a pití předtím</label>
+    <input id="food" type="text" placeholder="např. rohlík se sýrem, mléko, voda..." />
+
+    <label for="note">Poznámka (jaká byla hodina, jak dlouho to trvalo)</label>
+    <textarea id="note" rows="2" placeholder="např. 2. hodina, přešlo to po 20 min..."></textarea>
+
+    <button class="btn-primary" id="saveBtn">Uložit záznam</button>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1.1rem;margin:0 0 8px;">Záznamy</h2>
+    <div id="list"></div>
+    <button class="btn-secondary" id="copyBtn">Zkopírovat přehled pro doktora</button>
+  </div>
+
+  <script>
+    const KEY = "denik_potizi_v1";
+    const now = new Date();
+    document.getElementById("date").value = now.toISOString().slice(0, 10);
+    document.getElementById("time").value = now.toTimeString().slice(0, 5);
+
+    function loadEntries() {
+      try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+      catch { return []; }
+    }
+
+    function saveEntries(entries) {
+      localStorage.setItem(KEY, JSON.stringify(entries));
+    }
+
+    function render() {
+      const list = document.getElementById("list");
+      const entries = loadEntries();
+      if (!entries.length) {
+        list.innerHTML = '<div class="empty">Zatím žádné záznamy.</div>';
+        return;
+      }
+      list.innerHTML = entries.map((e, i) => `
+        <div class="entry">
+          <div class="entry-top">
+            <span>${e.date} v ${e.time} · ${e.place}</span>
+            <span class="badge">${e.level}/10</span>
+          </div>
+          ${e.symptoms.length ? `<div style="margin-top:4px;font-weight:600;">${e.symptoms.join(", ")}</div>` : ""}
+          ${e.food ? `<div style="font-size:0.9rem;margin-top:2px;">Jídlo: ${e.food}</div>` : ""}
+          ${e.note ? `<div style="font-size:0.9rem;color:#cbd5e1;margin-top:2px;">${e.note}</div>` : ""}
+          <button class="btn-danger" onclick="removeEntry(${i})">Smazat</button>
+        </div>
+      `).join("");
+    }
+
+    window.removeEntry = function(index) {
+      const entries = loadEntries();
+      entries.splice(index, 1);
+      saveEntries(entries);
+      render();
+    };
+
+    document.getElementById("saveBtn").addEventListener("click", () => {
+      const symptoms = [...document.querySelectorAll(".checks input:checked")].map(c => c.value);
+      const entry = {
+        date: document.getElementById("date").value,
+        time: document.getElementById("time").value,
+        place: document.getElementById("place").value,
+        level: document.getElementById("level").value,
+        symptoms,
+        food: document.getElementById("food").value.trim(),
+        note: document.getElementById("note").value.trim()
+      };
+      const entries = loadEntries();
+      entries.unshift(entry);
+      saveEntries(entries);
+      document.getElementById("food").value = "";
+      document.getElementById("note").value = "";
+      document.querySelectorAll(".checks input").forEach(c => c.checked = false);
+      render();
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      const entries = loadEntries();
+      if (!entries.length) return;
+      const text = entries.map(e =>
+        `${e.date} ${e.time} (${e.place}) - síla ${e.level}/10 | ${e.symptoms.join(", ") || "bez zaškrtnutí"} | Jídlo: ${e.food || "-"} | ${e.note || ""}`
+      ).join("\n");
+      navigator.clipboard.writeText(text).then(() => alert("Zkopírováno do schránky!"));
+    });
+
+    render();
+  </script>
+</body>
+</html>
